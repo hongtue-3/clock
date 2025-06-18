@@ -1,0 +1,17 @@
+
+workflows:
+  ios-workflow:
+    name: Build iOS App
+    environment:
+      vars:
+        XCODE_PROJECT: "DongHoApp.xcodeproj"
+        XCODE_SCHEME: "DongHoApp"
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Build .ipa
+        script: |
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -sdk iphoneos -configuration Release archive -archivePath $HOME/build/DongHoApp.xcarchive
+          xcodebuild -exportArchive -archivePath $HOME/build/DongHoApp.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath $HOME/build/export
+    artifacts:
+      - build/export/*.ipa
