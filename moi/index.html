@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Đồng hồ">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Đồng hồ</title>
+<meta name="claude:search" content="Một app đồng hồ nền đen với bốn tab: Giờ quốc tế, Báo thức, Bấm giờ và Hẹn giờ. Bấm giờ có số lớn mảnh, nút Bắt đầu/Dừng, Vòng/Đặt lại và danh sách vòng; Hẹn giờ có bánh xe chọn giờ phút giây và vòng đếm ngược. Kèm một mẹo ảo thuật bí mật ở tab bấm giờ để biết hoặc định trước chữ số cuối khi dừng.">
+<style>
+/* Bố cục theo ảnh app thật (iPhone 393x852 pt): số giữa ở 27,8% chiều cao, nút giữa ở 50%, danh sách từ 56%. */
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--line:#2c2c2e;--gray:#8d8d8d;--green:#30d158;--red:#ff453a;--orange:#ff9f0a;--sys:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;--thin:200 1em/1 -apple-system,"SF Pro Display",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.3 var(--sys);user-select:none;-webkit-user-select:none;
+  padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.page{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;padding:0 15px}
+[hidden]{display:none!important}
+/* Bấm giờ */
+#time{flex:none;margin-top:9.4dvh;height:36.8dvh;display:flex;align-items:center;justify-content:center;position:relative;
+  font:var(--thin);font-size:min(21.4vw,92px);font-variant-numeric:tabular-nums;letter-spacing:-.01em;cursor:default;touch-action:manipulation}
+#hint{position:absolute;right:4px;top:12px;font-size:13px;color:#3a3a3c;font-weight:400;opacity:0;transition:opacity .2s}
+#hint.on{opacity:1}
+.row{flex:none;display:flex;justify-content:space-between;align-items:center;height:72px}
+.round{width:72px;height:72px;border-radius:50%;font:400 17.5px var(--sys)}
+.round.gray{background:#333;color:#fff}.round:disabled{color:var(--gray);cursor:default}
+.round.go{background:#0f2b14;color:var(--green)}.round.stop{background:#3a1311;color:var(--red)}.round.pause{background:#3a2400;color:var(--orange);font-size:15px;white-space:nowrap}
+.dots{display:flex;gap:9.5px}.dots i{width:6.5px;height:6.5px;border-radius:50%;background:#fff}.dots i+i{background:#7c7c80}
+#laps{list-style:none;margin:15px 0 0;padding:0 0 96px;border-top:.5px solid var(--line);flex:1;overflow-y:auto}
+#laps li{display:flex;justify-content:space-between;align-items:center;height:38px;padding-left:1px;border-bottom:.5px solid var(--line);font-size:16.5px;font-variant-numeric:tabular-nums}
+#laps li.best{color:var(--green)}#laps li.worst{color:var(--red)}
+/* Đầu trang của các tab có danh sách */
+.bar{flex:none;display:flex;justify-content:space-between;align-items:center;height:44px;margin-top:max(env(safe-area-inset-top),44px);color:var(--orange);font-size:17px}
+.bar .plus{font-size:30px;font-weight:300;line-height:1;width:44px;text-align:right}
+h1{flex:none;margin:2px 0 6px;font-size:34px;font-weight:700;letter-spacing:.01em}
+.list{list-style:none;margin:0;padding:0 0 100px;flex:1;overflow-y:auto}
+.list li{display:flex;align-items:center;gap:12px;min-height:96px;border-bottom:.5px solid var(--line)}
+.list .txt{flex:1}.list .sub{color:var(--gray);font-size:15px}.list .name{font-size:22px;margin-top:2px}
+.list .big{font:var(--thin);font-size:54px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.del{width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:20px;line-height:22px;flex:none}
+.list li .del{display:none}.editing li .del{display:block}.editing .sw{display:none}
+.off .big,.off .sub{color:var(--gray)}
+.sw{width:51px;height:31px;border-radius:16px;background:#39393d;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw.on{background:var(--green)}.sw.on::after{transform:translateX(20px)}
+.empty{color:var(--gray);text-align:center;margin-top:30vh;font-size:20px}
+/* Hẹn giờ */
+.stage{flex:none;margin-top:max(env(safe-area-inset-top),44px);height:calc(50dvh - 36px - max(env(safe-area-inset-top),44px) - 14px);display:flex;align-items:center;justify-content:center;position:relative}
+.wheel{display:flex;gap:6px;position:relative;height:216px;width:100%}
+.wheel::before{content:"";position:absolute;left:0;right:0;top:91px;height:34px;border-radius:8px;background:#232325;pointer-events:none}
+.col{flex:1;position:relative}
+.col .sc{height:216px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;position:relative;
+  -webkit-mask:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+.col .sc::-webkit-scrollbar{display:none}
+.col .sc div{height:34px;line-height:34px;scroll-snap-align:center;text-align:right;padding-right:58%;font-size:22px;font-variant-numeric:tabular-nums}
+.col .sc div:first-child{margin-top:91px}.col .sc div:last-child{margin-bottom:91px}
+.col span{position:absolute;left:46%;top:91px;line-height:34px;font-size:17px;font-weight:600;pointer-events:none}
+.ring{position:relative;width:min(84vw,330px);aspect-ratio:1}
+.ring>svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:3}.ring .track{stroke:#333}.ring .arc{stroke:var(--orange);stroke-linecap:round}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.ring .left{font:var(--thin);font-size:min(17vw,72px);font-variant-numeric:tabular-nums}
+.ring .end{color:var(--gray);font-size:17px;display:flex;align-items:center;gap:4px}
+.when{margin-top:28px;display:flex;justify-content:space-between;align-items:center;background:#1c1c1e;border-radius:12px;padding:12px 16px;font-size:17px}
+.when b{font-weight:400;color:var(--gray)}
+/* Hộp thêm báo thức */
+dialog{background:#1c1c1e;color:#fff;border:0;border-radius:14px;padding:20px;width:min(90vw,340px)}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0 0 14px;font-size:17px;text-align:center}
+dialog input{width:100%;font:var(--thin);font-size:48px;text-align:center;background:#2c2c2e;color:#fff;border:0;border-radius:10px;padding:8px;color-scheme:dark}
+dialog .acts{display:flex;justify-content:space-between;margin-top:16px;color:var(--orange)}
+dialog .acts button{padding:8px 4px;font-size:17px}
+/* Thanh tab */
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#000;padding:8px 10px calc(max(env(safe-area-inset-bottom),20px) + 2px)}
+nav a{white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:3px;font:500 11px var(--sys);color:var(--gray);cursor:pointer}nav a.on{color:var(--orange)}
+nav svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}nav .f{fill:currentColor;stroke:none}nav .w{stroke:#000;stroke-width:2}
+@media(prefers-reduced-motion:reduce){#hint,.sw,.sw::after{transition:none}}
+</style>
+</head>
+<body>
+<main class="page" id="p-wc" hidden>
+  <div class="bar"><button id="wcEdit">Sửa</button><button class="plus" id="wcAdd" aria-label="Thêm thành phố">+</button></div>
+  <h1>Giờ quốc tế</h1>
+  <ul class="list" id="wcList"></ul>
+</main>
+<main class="page" id="p-al" hidden>
+  <div class="bar"><button id="alEdit">Sửa</button><button class="plus" id="alAdd" aria-label="Thêm báo thức">+</button></div>
+  <h1>Báo thức</h1>
+  <ul class="list" id="alList"></ul>
+</main>
+<main class="page" id="p-sw">
+  <div id="time" aria-live="off">00:00.00<span id="hint"></span></div>
+  <div class="row">
+    <button id="left" class="round gray" disabled>Vòng</button>
+    <div class="dots" aria-hidden="true"><i></i><i></i></div>
+    <button id="right" class="round go">Bắt đầu</button>
+  </div>
+  <ul id="laps"></ul>
+</main>
+<main class="page" id="p-tm" hidden>
+  <div class="stage">
+    <div class="wheel" id="wheel">
+      <div class="col"><div class="sc" id="wh"></div><span>giờ</span></div>
+      <div class="col"><div class="sc" id="wm"></div><span>phút</span></div>
+      <div class="col"><div class="sc" id="ws"></div><span>giây</span></div>
+    </div>
+    <div class="ring" id="ring" hidden>
+      <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="46"/><circle class="arc" id="arc" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100 100"/></svg>
+      <div class="in"><div class="left" id="tmLeft">00:00</div><div class="end"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5-6.7V3.5a2 2 0 0 0-4 0v.8A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg><span id="tmEnd"></span></div></div>
+    </div>
+  </div>
+  <div class="row">
+    <button id="tmCancel" class="round gray" disabled>Hủy</button>
+    <button id="tmGo" class="round go">Bắt đầu</button>
+  </div>
+  <div class="when"><span>Khi kết thúc</span><b>Radar ›</b></div>
+</main>
+<dialog id="alDlg">
+  <h2>Thêm báo thức</h2>
+  <input type="time" id="alTime" value="07:00">
+  <div class="acts"><button id="alCancel">Hủy</button><button id="alSave"><b>Lưu</b></button></div>
+</dialog>
+<nav>
+  <a data-p="p-wc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Giờ quốc tế</a>
+  <a data-p="p-al"><svg viewBox="0 0 24 24"><path class="f" d="M3.5 7.5a3.6 3.6 0 0 1 5-5zM20.5 7.5a3.6 3.6 0 0 0-5-5z"/><path d="M6.5 20.5l-1.5 1.5M17.5 20.5l1.5 1.5" stroke-width="2"/><circle cx="12" cy="13" r="8" class="f"/><path d="M12 8.5v5h-3.5" class="w"/></svg><span><span id="bao">Báo</span> thức</span></a>
+  <a data-p="p-sw" class="on"><svg viewBox="0 0 24 24"><rect class="f" x="10" y="1.5" width="4" height="2.5" rx="1"/><path d="M18.5 6.5l1.5-1.5" stroke-width="2"/><circle cx="12" cy="13.5" r="8.5" class="f"/><path d="M12 8.5v5.5" class="w"/></svg>Bấm giờ</a>
+  <a data-p="p-tm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l-3-3"/></svg>Hẹn giờ</a>
+</nav>
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem("dh-" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("dh-" + k, JSON.stringify(v)); } catch {} } };
+const two = n => String(n).padStart(2, "0");
+
+// ---------- Thanh tab ----------
+const tabs = [...document.querySelectorAll("nav a")];
+const show = id => { for (const a of tabs) a.classList.toggle("on", a.dataset.p === id); for (const p of document.querySelectorAll(".page")) p.hidden = p.id !== id;
+  if (id === "p-wc") drawWc(); if (id === "p-al") drawAl(); if (id === "p-tm") wheelInit(); };
+for (const a of tabs) a.addEventListener("click", () => show(a.dataset.p));
+
+// ---------- Bấm giờ (có mẹo) ----------
+const G = $("bao"), T = $("time"), H = $("hint"), L = $("left"), R = $("right"), U = $("laps");
+// s: trạng thái. base = thời gian đã cộng dồn (ms), from = lúc bắt đầu chạy (null khi dừng),
+// taps = số lần chạm vào số khi đang ở 00:00.00 -> chữ số định trước = taps % 10.
+// Mỗi lần chọn chẵn/lẻ hoàn toàn ngẫu nhiên, như tung đồng xu, không theo quy luật nào.
+const nextOdd = () => { const a = new Uint8Array(1); try { crypto.getRandomValues(a); return (a[0] & 1) === 1; } catch { return Math.random() < 0.5; } };
+let s = { base: 0, laps: [], taps: 0, force: null, odd: nextOdd() }, from = null, raf = 0, hold = 0, held = false;
+const fmt = ms => { const c = Math.floor(ms / 10), m = Math.floor(c / 6000), sec = Math.floor(c / 100) % 60, h = c % 100;
+  return two(m) + ":" + two(sec) + "." + two(h); };
+const now = () => s.base + (from === null ? 0 : performance.now() - from);
+const lapStart = () => s.laps.reduce((a, b) => a + b, 0);
+function paint() {
+  T.firstChild.nodeValue = fmt(now());
+  // Mẹo ở tab Báo thức: luôn báo TRƯỚC kết quả của lần bấm Dừng tiếp theo.
+  // "Báo" có dấu sắc = lượt này sẽ ra chẵn, "Bao" không dấu = sẽ ra lẻ. Lúc dừng, chữ số cuối được chỉnh cho khớp.
+  const g = s.odd ? "Bao" : "Báo"; if (G.textContent !== g) G.textContent = g;
+  const run = from !== null, t = now();
+  R.textContent = run ? "Dừng" : "Bắt đầu"; R.className = "round " + (run ? "stop" : "go");
+  L.textContent = run || t === 0 ? "Vòng" : "Đặt lại"; L.disabled = !run && t === 0;
+  const cur = t - lapStart(), done = s.laps, n = done.length;
+  const min = n > 1 ? Math.min(...done) : -1, max = n > 1 ? Math.max(...done) : -1;
+  const rows = t > 0 ? [`<li><span>Vòng ${n + 1}</span><span>${fmt(cur)}</span></li>`] : [];
+  for (let i = n - 1; i >= 0; i--) rows.push(`<li class="${done[i] === min ? "best" : done[i] === max ? "worst" : ""}"><span>Vòng ${i + 1}</span><span>${fmt(done[i])}</span></li>`);
+  U.innerHTML = rows.join("");
+}
+function loop() { paint(); raf = requestAnimationFrame(loop); }
+R.addEventListener("click", () => {
+  if (from === null) { from = performance.now(); loop(); }
+  else {
+    cancelAnimationFrame(raf);
+    let t = now(); from = null;
+    // Mẹo: đẩy thời gian tới thêm tối đa 0,09 giây để chữ số cuối đúng số đã định. Mắt không thấy được.
+    const c = Math.floor(t / 10);
+    if (s.force !== null) t = (c + (s.force - c % 10 + 10) % 10) * 10 + 5;
+    else if ((c % 2 === 1) !== s.odd) t = (c + 1) * 10 + 5;   // lệch chẵn/lẻ thì cộng 0,01 giây, mắt không thấy
+    // Mỗi lần Dừng xong là chọn luôn chẵn/lẻ cho lần Dừng tiếp theo (kể cả khi bấm Bắt đầu chạy tiếp, không Đặt lại).
+    s.base = t; s.force = null; s.taps = 0; s.odd = nextOdd(); paint();
+  }
+});
+L.addEventListener("click", () => {
+  if (from !== null) { s.laps.push(now() - lapStart()); paint(); }
+  else { s = { base: 0, laps: [], taps: 0, force: null, odd: s.odd }; paint(); }   // giữ chẵn/lẻ đã báo cho lần tới
+});
+// Chạm vào số khi đồng hồ đang ở 00:00.00: mỗi lần chạm +1 vào chữ số định trước (chạm 10 lần = số 0).
+T.addEventListener("click", () => {
+  if (held) { held = false; return; }
+  if (from !== null || now() !== 0) return;
+  s.taps++; s.force = s.taps % 10; s.odd = s.force % 2 === 1; paint();
+});
+// Giữ ngón tay lên số 0,6 giây: hiện chữ số đã định thật mờ ở góc trong 1 giây để kiểm tra.
+T.addEventListener("pointerdown", () => { held = false; hold = setTimeout(() => { held = true; H.textContent = s.force === null ? "–" : s.force; H.classList.add("on"); setTimeout(() => H.classList.remove("on"), 1000); }, 600); });
+for (const e of ["pointerup", "pointerleave", "pointercancel"]) T.addEventListener(e, () => clearTimeout(hold));
+
+// ---------- Giờ quốc tế ----------
+const CITIES = [["Hà Nội", "Asia/Ho_Chi_Minh"], ["Tokyo", "Asia/Tokyo"], ["Luân Đôn", "Europe/London"], ["New York", "America/New_York"],
+  ["Paris", "Europe/Paris"], ["Seoul", "Asia/Seoul"], ["Sydney", "Australia/Sydney"], ["Bangkok", "Asia/Bangkok"], ["Dubai", "Asia/Dubai"], ["Los Angeles", "America/Los_Angeles"], ["Bắc Kinh", "Asia/Shanghai"], ["Mát-xcơ-va", "Europe/Moscow"]];
+let wc = store.get("wc", [0, 1, 2, 3]), wcEditing = false;
+const partsIn = (zone, d) => { const p = {}; for (const { type, value } of new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(d)) p[type] = +value; return p; };
+function drawWc() {
+  const d = new Date(), here = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes());
+  $("wcList").className = "list" + (wcEditing ? " editing" : "");
+  $("wcList").innerHTML = wc.length ? wc.map((i, k) => { const [name, zone] = CITIES[i], p = partsIn(zone, d), there = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+    const diff = Math.round((there - here) / 60000), dayDiff = Math.round((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    const hrs = diff / 60, off = (hrs >= 0 ? "+" : "") + String(Math.round(hrs * 100) / 100).replace(".", ",") + " giờ";
+    return `<li><button class="del" data-k="${k}" aria-label="Xóa ${name}">−</button><div class="txt"><div class="sub">${dayDiff === 0 ? "Hôm nay" : dayDiff > 0 ? "Ngày mai" : "Hôm qua"}, ${off}</div><div class="name">${name}</div></div><div class="big">${two(p.hour)}:${two(p.minute)}</div></li>`; }).join("")
+    : `<div class="empty">Không có Giờ quốc tế</div>`;
+}
+$("wcList").addEventListener("click", e => { const b = e.target.closest(".del"); if (!b) return; wc.splice(+b.dataset.k, 1); store.set("wc", wc); drawWc(); });
+$("wcEdit").addEventListener("click", () => { wcEditing = !wcEditing; $("wcEdit").textContent = wcEditing ? "Xong" : "Sửa"; drawWc(); });
+$("wcAdd").addEventListener("click", () => { const next = CITIES.findIndex((_, i) => !wc.includes(i)); if (next >= 0) { wc.push(next); store.set("wc", wc); drawWc(); } });
+setInterval(() => { if (!$("p-wc").hidden) drawWc(); }, 5000);
+
+// ---------- Báo thức (chỉ để xem và bật tắt, không đổ chuông) ----------
+let al = store.get("al", [{ t: "05:30", on: false }, { t: "06:00", on: true }, { t: "06:30", on: false }]), alEditing = false;
+function drawAl() {
+  al.sort((a, b) => a.t.localeCompare(b.t));
+  $("alList").className = "list" + (alEditing ? " editing" : "");
+  $("alList").innerHTML = al.length ? al.map((a, k) => `<li class="${a.on ? "" : "off"}"><button class="del" data-k="${k}" aria-label="Xóa báo thức ${a.t}">−</button><div class="txt"><div class="big">${+a.t.slice(0, 2)}:${a.t.slice(3)}</div><div class="sub">Báo thức</div></div><button class="sw${a.on ? " on" : ""}" data-k="${k}" role="switch" aria-checked="${a.on}" aria-label="Báo thức ${a.t}"></button></li>`).join("")
+    : `<div class="empty">Không có Báo thức</div>`;
+}
+$("alList").addEventListener("click", e => { const d = e.target.closest(".del"), w = e.target.closest(".sw");
+  if (d) al.splice(+d.dataset.k, 1); else if (w) al[+w.dataset.k].on = !al[+w.dataset.k].on; else return; store.set("al", al); drawAl(); });
+$("alEdit").addEventListener("click", () => { alEditing = !alEditing; $("alEdit").textContent = alEditing ? "Xong" : "Sửa"; drawAl(); });
+const dlg = $("alDlg");
+$("alAdd").addEventListener("click", () => { try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); } });
+$("alCancel").addEventListener("click", () => dlg.close());
+$("alSave").addEventListener("click", () => { const v = $("alTime").value; if (/^\d\d:\d\d$/.test(v)) { al.push({ t: v, on: true }); store.set("al", al); drawAl(); } dlg.close(); });
+
+// ---------- Hẹn giờ ----------
+const W = [["wh", 24], ["wm", 60], ["ws", 60]], ROW = 34;
+let pick = store.get("pick", [0, 5, 0]), tm = null, tmTick = 0, wheelDone = false;   // tm: {total, end} khi chạy, {total, left} khi tạm dừng
+function wheelInit() {
+  if (!wheelDone) { W.forEach(([id, n], i) => { const el = $(id); el.innerHTML = Array.from({ length: n }, (_, k) => `<div>${k}</div>`).join("");
+    el.addEventListener("scroll", () => { clearTimeout(el.t); el.t = setTimeout(() => { pick[i] = Math.max(0, Math.min(n - 1, Math.round(el.scrollTop / ROW))); store.set("pick", pick); tmPaint(); }, 120); }); }); wheelDone = true; }
+  requestAnimationFrame(() => W.forEach(([id], i) => { $(id).scrollTop = pick[i] * ROW; }));
+  tmPaint();
+}
+const pickMs = () => ((pick[0] * 60 + pick[1]) * 60 + pick[2]) * 1000;
+const leftMs = () => !tm ? pickMs() : tm.end ? Math.max(0, tm.end - Date.now()) : tm.left;
+const say = ms => { const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s2 = t % 60; return (h ? h + ":" + two(m) : two(m)) + ":" + two(s2); };
+function tmPaint() {
+  const run = !!tm, left = leftMs();
+  $("wheel").hidden = run; $("ring").hidden = !run;
+  $("tmCancel").disabled = !run;
+  const go = $("tmGo"); go.textContent = !run ? "Bắt đầu" : tm.end ? "Tạm dừng" : "Tiếp tục"; go.className = "round " + (!run ? "go" : tm.end ? "pause" : "go");
+  go.disabled = !run && pickMs() === 0;
+  if (run) { $("tmLeft").textContent = say(left); $("arc").setAttribute("stroke-dasharray", (left / tm.total * 100).toFixed(2) + " 100");
+    const e = new Date(Date.now() + left); $("tmEnd").textContent = two(e.getHours()) + ":" + two(e.getMinutes()); $("tmEnd").parentElement.style.opacity = tm.end ? 1 : .5; }
+}
+let audio = null;
+const beep = () => { try { const ctx = audio, t0 = ctx.currentTime; for (let i = 0; i < 6; i++) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = i % 2 ? 1320 : 1760;
+  g.gain.setValueAtTime(0.0001, t0 + i * 0.35); g.gain.exponentialRampToValueAtTime(0.3, t0 + i * 0.35 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.35 + 0.3);
+  o.connect(g).connect(ctx.destination); o.start(t0 + i * 0.35); o.stop(t0 + i * 0.35 + 0.32); } } catch {} };
+const tmRun = () => { clearInterval(tmTick); tmTick = setInterval(() => { if (tm?.end && Date.now() >= tm.end) { clearInterval(tmTick); tm = null; beep(); wheelInit(); } else tmPaint(); }, 200); };
+$("tmGo").addEventListener("click", () => {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {}
+  if (!tm) { tm = { total: pickMs(), end: Date.now() + pickMs() }; tmRun(); }
+  else if (tm.end) { tm = { total: tm.total, left: leftMs() }; clearInterval(tmTick); }
+  else { tm = { total: tm.total, end: Date.now() + tm.left }; tmRun(); }
+  tmPaint();
+});
+$("tmCancel").addEventListener("click", () => { clearInterval(tmTick); tm = null; wheelInit(); });
+
+// ---------- Khởi động ----------
+const h = window.claude?.hot;
+h?.snapshot(() => ({ ...s, base: now(), running: from !== null }));
+const start = d => { if (d && typeof d.base === "number") { s = { base: d.base, laps: d.laps || [], taps: d.taps || 0, force: d.force ?? null, odd: d.odd ?? nextOdd() }; if (d.running) { from = performance.now(); loop(); } } paint(); };
+h?.ready ? h.ready(start) : start(h?.data ?? {});
+// Chạy được khi không có mạng sau lần mở đầu.
+if ("serviceWorker" in navigator && !h) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
+}
+</script>
+</body>
+</html>
