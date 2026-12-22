@@ -129,8 +129,8 @@ nav svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;st
 </dialog>
 <nav>
   <a data-p="p-wc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Giờ quốc tế</a>
-  <a data-p="p-al"><svg viewBox="0 0 24 24"><path class="f" d="M3.5 7.5a3.6 3.6 0 0 1 5-5zM20.5 7.5a3.6 3.6 0 0 0-5-5z"/><path d="M6.5 20.5l-1.5 1.5M17.5 20.5l1.5 1.5" stroke-width="2"/><circle cx="12" cy="13" r="8" class="f"/><path d="M12 8.5v5h-3.5" class="w"/></svg>Báo thức</a>
-  <a data-p="p-sw" class="on"><svg viewBox="0 0 24 24"><rect class="f" x="10" y="1.5" width="4" height="2.5" rx="1"/><path d="M18.5 6.5l1.5-1.5" stroke-width="2"/><circle cx="12" cy="13.5" r="8.5" class="f"/><path d="M12 8.5v5.5" class="w"/></svg><span>Bấm <span id="gio">giờ</span></span></a>
+  <a data-p="p-al"><svg viewBox="0 0 24 24"><path class="f" d="M3.5 7.5a3.6 3.6 0 0 1 5-5zM20.5 7.5a3.6 3.6 0 0 0-5-5z"/><path d="M6.5 20.5l-1.5 1.5M17.5 20.5l1.5 1.5" stroke-width="2"/><circle cx="12" cy="13" r="8" class="f"/><path d="M12 8.5v5h-3.5" class="w"/></svg><span><span id="bao">Báo</span> thức</span></a>
+  <a data-p="p-sw" class="on"><svg viewBox="0 0 24 24"><rect class="f" x="10" y="1.5" width="4" height="2.5" rx="1"/><path d="M18.5 6.5l1.5-1.5" stroke-width="2"/><circle cx="12" cy="13.5" r="8.5" class="f"/><path d="M12 8.5v5.5" class="w"/></svg>Bấm giờ</a>
   <a data-p="p-tm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l-3-3"/></svg>Hẹn giờ</a>
 </nav>
 <script>
@@ -147,19 +147,19 @@ const show = id => { for (const a of tabs) a.classList.toggle("on", a.dataset.p 
 for (const a of tabs) a.addEventListener("click", () => show(a.dataset.p));
 
 // ---------- Bấm giờ (có mẹo) ----------
-const G = $("gio"), T = $("time"), H = $("hint"), L = $("left"), R = $("right"), U = $("laps");
+const G = $("bao"), T = $("time"), H = $("hint"), L = $("left"), R = $("right"), U = $("laps");
 // s: trạng thái. base = thời gian đã cộng dồn (ms), from = lúc bắt đầu chạy (null khi dừng),
 // taps = số lần chạm vào số khi đang ở 00:00.00 -> chữ số định trước = taps % 10.
-let s = { base: 0, laps: [], taps: 0, force: null }, from = null, raf = 0, hold = 0, held = false;
+let s = { base: 0, laps: [], taps: 0, force: null, odd: Math.random() < 0.5 }, from = null, raf = 0, hold = 0, held = false;
 const fmt = ms => { const c = Math.floor(ms / 10), m = Math.floor(c / 6000), sec = Math.floor(c / 100) % 60, h = c % 100;
   return two(m) + ":" + two(sec) + "." + two(h); };
 const now = () => s.base + (from === null ? 0 : performance.now() - from);
 const lapStart = () => s.laps.reduce((a, b) => a + b, 0);
 function paint() {
   T.firstChild.nodeValue = fmt(now());
-  // Mẹo: chữ số cuối chẵn thì "giờ" có dấu huyền, lẻ thì "giơ" (bỏ dấu huyền, giữ chữ ơ).
-  // Đang chạy: luôn "giờ" để chữ đứng yên. Chỉ đổi khi đã dừng.
-  const g = from === null && Math.floor(now() / 10) % 2 ? "giơ" : "giờ"; if (G.textContent !== g) G.textContent = g;
+  // Mẹo ở tab Báo thức: báo TRƯỚC kết quả, ngay từ trước khi bấm Bắt đầu.
+  // "Báo" có dấu sắc = lượt này sẽ ra chẵn, "Bao" không dấu = sẽ ra lẻ. Lúc dừng, chữ số cuối được chỉnh cho khớp.
+  const g = s.odd ? "Bao" : "Báo"; if (G.textContent !== g) G.textContent = g;
   const run = from !== null, t = now();
   R.textContent = run ? "Dừng" : "Bắt đầu"; R.className = "round " + (run ? "stop" : "go");
   L.textContent = run || t === 0 ? "Vòng" : "Đặt lại"; L.disabled = !run && t === 0;
@@ -176,19 +176,21 @@ R.addEventListener("click", () => {
     cancelAnimationFrame(raf);
     let t = now(); from = null;
     // Mẹo: đẩy thời gian tới thêm tối đa 0,09 giây để chữ số cuối đúng số đã định. Mắt không thấy được.
-    if (s.force !== null) { const c = Math.floor(t / 10); t = (c + (s.force - c % 10 + 10) % 10) * 10 + 5; }
+    const c = Math.floor(t / 10);
+    if (s.force !== null) t = (c + (s.force - c % 10 + 10) % 10) * 10 + 5;
+    else if ((c % 2 === 1) !== s.odd) t = (c + 1) * 10 + 5;   // lệch chẵn/lẻ thì cộng 0,01 giây, mắt không thấy
     s.base = t; paint();
   }
 });
 L.addEventListener("click", () => {
   if (from !== null) { s.laps.push(now() - lapStart()); paint(); }
-  else { s = { base: 0, laps: [], taps: 0, force: null }; paint(); }
+  else { s = { base: 0, laps: [], taps: 0, force: null, odd: Math.random() < 0.5 }; paint(); }   // lượt mới: chọn sẵn chẵn/lẻ
 });
 // Chạm vào số khi đồng hồ đang ở 00:00.00: mỗi lần chạm +1 vào chữ số định trước (chạm 10 lần = số 0).
 T.addEventListener("click", () => {
   if (held) { held = false; return; }
   if (from !== null || now() !== 0) return;
-  s.taps++; s.force = s.taps % 10;
+  s.taps++; s.force = s.taps % 10; s.odd = s.force % 2 === 1; paint();
 });
 // Giữ ngón tay lên số 0,6 giây: hiện chữ số đã định thật mờ ở góc trong 1 giây để kiểm tra.
 T.addEventListener("pointerdown", () => { held = false; hold = setTimeout(() => { held = true; H.textContent = s.force === null ? "–" : s.force; H.classList.add("on"); setTimeout(() => H.classList.remove("on"), 1000); }, 600); });
@@ -267,7 +269,7 @@ $("tmCancel").addEventListener("click", () => { clearInterval(tmTick); tm = null
 // ---------- Khởi động ----------
 const h = window.claude?.hot;
 h?.snapshot(() => ({ ...s, base: now(), running: from !== null }));
-const start = d => { if (d && typeof d.base === "number") { s = { base: d.base, laps: d.laps || [], taps: d.taps || 0, force: d.force ?? null }; if (d.running) { from = performance.now(); loop(); } } paint(); };
+const start = d => { if (d && typeof d.base === "number") { s = { base: d.base, laps: d.laps || [], taps: d.taps || 0, force: d.force ?? null, odd: d.odd ?? Math.random() < 0.5 }; if (d.running) { from = performance.now(); loop(); } } paint(); };
 h?.ready ? h.ready(start) : start(h?.data ?? {});
 // Chạy được khi không có mạng sau lần mở đầu.
 if ("serviceWorker" in navigator && !h) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
