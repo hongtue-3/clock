@@ -162,7 +162,7 @@ const now = () => s.base + (from === null ? 0 : performance.now() - from);
 const lapStart = () => s.laps.reduce((a, b) => a + b, 0);
 function paint() {
   T.firstChild.nodeValue = fmt(now());
-  // Mẹo ở tab Báo thức: báo TRƯỚC kết quả, ngay từ trước khi bấm Bắt đầu.
+  // Mẹo ở tab Báo thức: luôn báo TRƯỚC kết quả của lần bấm Dừng tiếp theo.
   // "Báo" có dấu sắc = lượt này sẽ ra chẵn, "Bao" không dấu = sẽ ra lẻ. Lúc dừng, chữ số cuối được chỉnh cho khớp.
   const g = s.odd ? "Bao" : "Báo"; if (G.textContent !== g) G.textContent = g;
   const run = from !== null, t = now();
@@ -184,12 +184,13 @@ R.addEventListener("click", () => {
     const c = Math.floor(t / 10);
     if (s.force !== null) t = (c + (s.force - c % 10 + 10) % 10) * 10 + 5;
     else if ((c % 2 === 1) !== s.odd) t = (c + 1) * 10 + 5;   // lệch chẵn/lẻ thì cộng 0,01 giây, mắt không thấy
-    s.base = t; paint();
+    // Mỗi lần Dừng xong là chọn luôn chẵn/lẻ cho lần Dừng tiếp theo (kể cả khi bấm Bắt đầu chạy tiếp, không Đặt lại).
+    s.base = t; s.force = null; s.taps = 0; s.odd = nextOdd(); paint();
   }
 });
 L.addEventListener("click", () => {
   if (from !== null) { s.laps.push(now() - lapStart()); paint(); }
-  else { s = { base: 0, laps: [], taps: 0, force: null, odd: nextOdd() }; paint(); }   // lượt mới: chọn ngẫu nhiên
+  else { s = { base: 0, laps: [], taps: 0, force: null, odd: s.odd }; paint(); }   // giữ chẵn/lẻ đã báo cho lần tới
 });
 // Chạm vào số khi đồng hồ đang ở 00:00.00: mỗi lần chạm +1 vào chữ số định trước (chạm 10 lần = số 0).
 T.addEventListener("click", () => {
