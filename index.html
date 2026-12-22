@@ -270,7 +270,7 @@ h?.snapshot(() => ({ ...s, base: now(), running: from !== null }));
 const start = d => { if (d && typeof d.base === "number") { s = { base: d.base, laps: d.laps || [], taps: d.taps || 0, force: d.force ?? null }; if (d.running) { from = performance.now(); loop(); } } paint(); };
 h?.ready ? h.ready(start) : start(h?.data ?? {});
 // Chạy được khi không có mạng sau lần mở đầu.
-if ("serviceWorker" in navigator && !h) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && !h) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 }
 </script>
 </body>
