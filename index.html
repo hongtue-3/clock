@@ -150,9 +150,8 @@ for (const a of tabs) a.addEventListener("click", () => show(a.dataset.p));
 const G = $("bao"), T = $("time"), H = $("hint"), L = $("left"), R = $("right"), U = $("laps");
 // s: trạng thái. base = thời gian đã cộng dồn (ms), from = lúc bắt đầu chạy (null khi dừng),
 // taps = số lần chạm vào số khi đang ở 00:00.00 -> chữ số định trước = taps % 10.
-// Chẵn/lẻ xen kẽ giữa các lượt, nhớ cả khi tắt app: lượt đầu tiên là chẵn.
-const nextOdd = () => { let o = false; try { o = localStorage.getItem("dh-odd") === "1"; } catch {} return o; };
-const saveOdd = o => { try { localStorage.setItem("dh-odd", o ? "1" : "0"); } catch {} };
+// Mỗi lượt chọn chẵn/lẻ hoàn toàn ngẫu nhiên, không theo quy luật nào.
+const nextOdd = () => { const a = new Uint8Array(1); try { crypto.getRandomValues(a); return (a[0] & 1) === 1; } catch { return Math.random() < 0.5; } };
 let s = { base: 0, laps: [], taps: 0, force: null, odd: nextOdd() }, from = null, raf = 0, hold = 0, held = false;
 const fmt = ms => { const c = Math.floor(ms / 10), m = Math.floor(c / 6000), sec = Math.floor(c / 100) % 60, h = c % 100;
   return two(m) + ":" + two(sec) + "." + two(h); };
@@ -187,7 +186,7 @@ R.addEventListener("click", () => {
 });
 L.addEventListener("click", () => {
   if (from !== null) { s.laps.push(now() - lapStart()); paint(); }
-  else { const o = !s.odd; saveOdd(o); s = { base: 0, laps: [], taps: 0, force: null, odd: o }; paint(); }   // lượt mới: đổi chẵn <-> lẻ
+  else { s = { base: 0, laps: [], taps: 0, force: null, odd: nextOdd() }; paint(); }   // lượt mới: chọn ngẫu nhiên
 });
 // Chạm vào số khi đồng hồ đang ở 00:00.00: mỗi lần chạm +1 vào chữ số định trước (chạm 10 lần = số 0).
 T.addEventListener("click", () => {
