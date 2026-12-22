@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Đồng hồ">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Đồng hồ</title>
+<meta name="claude:search" content="Một đồng hồ bấm giờ nền đen, số lớn mảnh, hai nút tròn Bắt đầu/Dừng và Vòng/Đặt lại, danh sách các vòng và thanh tab dưới cùng. Kèm một mẹo ảo thuật bí mật: chạm vào số trước khi bấm để định trước chữ số cuối khi dừng. Còn gọi là stopwatch, máy bấm giờ, trò ảo thuật đoán số.">
+<style>
+/* Bố cục theo ảnh app thật (iPhone 393x852 pt): số giữa ở 27,8% chiều cao, nút giữa ở 50%, danh sách từ 56%. */
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--line:#2c2c2e;--green:#30d158;--red:#ff453a;--sys:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.3 var(--sys);user-select:none;-webkit-user-select:none;
+  padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+main{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;padding:0 15px}
+#time{flex:none;margin-top:9.4dvh;height:36.8dvh;display:flex;align-items:center;justify-content:center;position:relative;
+  font:200 min(21.4vw,92px)/1 -apple-system,"SF Pro Display",system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;cursor:default;touch-action:manipulation}
+#hint{position:absolute;right:4px;top:12px;font-size:13px;color:#3a3a3c;font-weight:400;opacity:0;transition:opacity .2s}
+#hint.on{opacity:1}
+.row{flex:none;display:flex;justify-content:space-between;align-items:center;height:72px}
+button{width:72px;height:72px;border-radius:50%;border:0;padding:0;font:400 17.5px var(--sys);cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#left{background:#333333;color:#fff}#left:disabled{color:#8d8d8d;cursor:default}
+#right.go{background:#0f2b14;color:var(--green)}#right.stop{background:#3a1311;color:var(--red)}
+.dots{display:flex;gap:9.5px}.dots i{width:6.5px;height:6.5px;border-radius:50%;background:#fff}.dots i+i{background:#7c7c80}
+ul{list-style:none;margin:15px 0 0;padding:0;border-top:.5px solid var(--line);flex:1;overflow-y:auto;padding-bottom:96px}
+li{display:flex;justify-content:space-between;align-items:center;height:38px;padding:0 0 0 1px;border-bottom:.5px solid var(--line);font-size:16.5px;font-variant-numeric:tabular-nums}
+li.best{color:var(--green)}li.worst{color:var(--red)}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#000;padding:8px 10px calc(max(env(safe-area-inset-bottom),20px) + 2px)}
+nav a{white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:3px;font:500 11px var(--sys);color:#8d8d8d}nav a.on{color:#ff9f0a}
+nav svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}nav .f{fill:currentColor;stroke:none}nav .w{stroke:#000;stroke-width:2}
+@media(prefers-reduced-motion:reduce){#hint{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div id="time" aria-live="off">00:00.00<span id="hint"></span></div>
+  <div class="row">
+    <button id="left" disabled>Vòng</button>
+    <div class="dots" aria-hidden="true"><i></i><i></i></div>
+    <button id="right" class="go">Bắt đầu</button>
+  </div>
+  <ul id="laps"></ul>
+</main>
+<nav>
+  <a><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Giờ quốc tế</a>
+  <a><svg viewBox="0 0 24 24"><path class="f" d="M3.5 7.5a3.6 3.6 0 0 1 5-5zM20.5 7.5a3.6 3.6 0 0 0-5-5z"/><path d="M6.5 20.5l-1.5 1.5M17.5 20.5l1.5 1.5" stroke-width="2"/><circle cx="12" cy="13" r="8" class="f"/><path d="M12 8.5v5h-3.5" class="w"/></svg>Báo thức</a>
+  <a class="on"><svg viewBox="0 0 24 24"><rect class="f" x="10" y="1.5" width="4" height="2.5" rx="1"/><path d="M18.5 6.5l1.5-1.5" stroke-width="2"/><circle cx="12" cy="13.5" r="8.5" class="f"/><path d="M12 8.5v5.5" class="w"/></svg><span>Bấm <span id="gio">giờ</span></span></a>
+  <a><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l-3-3"/></svg>Hẹn giờ</a>
+</nav>
+<script>
+{
+const $ = id => document.getElementById(id);
+const G = $("gio"), T = $("time"), H = $("hint"), L = $("left"), R = $("right"), U = $("laps");
+// s: trạng thái. base = thời gian đã cộng dồn (ms), from = lúc bắt đầu chạy (null khi dừng),
+// taps = số lần chạm vào số khi đang ở 00:00,00 -> chữ số định trước = taps % 10.
+let s = { base: 0, laps: [], taps: 0, force: null }, from = null, raf = 0, hold = 0, held = false;
+
+const fmt = ms => { const c = Math.floor(ms / 10), m = Math.floor(c / 6000), sec = Math.floor(c / 100) % 60, h = c % 100;
+  return String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0") + "." + String(h).padStart(2, "0"); };
+const now = () => s.base + (from === null ? 0 : performance.now() - from);
+const lapStart = () => s.laps.reduce((a, b) => a + b, 0);
+
+function paint() {
+  T.firstChild.nodeValue = fmt(now());
+  // Mẹo: chữ số cuối chẵn thì "giờ" có dấu huyền, lẻ thì "gio" không dấu.
+  G.textContent = Math.floor(now() / 10) % 2 ? "gio" : "giờ";
+  const run = from !== null, t = now();
+  R.textContent = run ? "Dừng" : "Bắt đầu"; R.className = run ? "stop" : "go";
+  L.textContent = run || t === 0 ? "Vòng" : "Đặt lại"; L.disabled = !run && t === 0;
+  const cur = t - lapStart(), done = s.laps, n = done.length;
+  const min = n > 1 ? Math.min(...done) : -1, max = n > 1 ? Math.max(...done) : -1;
+  const rows = t > 0 ? [`<li><span>Vòng ${n + 1}</span><span>${fmt(cur)}</span></li>`] : [];
+  for (let i = n - 1; i >= 0; i--) rows.push(`<li class="${done[i] === min ? "best" : done[i] === max ? "worst" : ""}"><span>Vòng ${i + 1}</span><span>${fmt(done[i])}</span></li>`);
+  U.innerHTML = rows.join("");
+}
+function loop() { paint(); raf = requestAnimationFrame(loop); }
+
+R.addEventListener("click", () => {
+  if (from === null) { from = performance.now(); loop(); }
+  else {
+    cancelAnimationFrame(raf);
+    let t = now(); from = null;
+    // Mẹo: đẩy thời gian tới thêm tối đa 0,09 giây để chữ số cuối đúng số đã định. Mắt không thấy được.
+    if (s.force !== null) { const c = Math.floor(t / 10); t = (c + (s.force - c % 10 + 10) % 10) * 10 + 5; }
+    s.base = t; paint();
+  }
+});
+L.addEventListener("click", () => {
+  if (from !== null) { s.laps.push(now() - lapStart()); paint(); }
+  else { s = { base: 0, laps: [], taps: 0, force: null }; paint(); }
+});
+
+// Chạm vào số khi đồng hồ đang ở 00:00,00: mỗi lần chạm +1 vào chữ số định trước (chạm 10 lần = số 0).
+T.addEventListener("click", () => {
+  if (held) { held = false; return; }
+  if (from !== null || now() !== 0) return;
+  s.taps++; s.force = s.taps % 10;
+});
+// Giữ ngón tay lên số 0,6 giây: hiện chữ số đã định thật mờ ở góc trong 1 giây để kiểm tra.
+T.addEventListener("pointerdown", () => { held = false; hold = setTimeout(() => { held = true; H.textContent = s.force === null ? "–" : s.force; H.classList.add("on"); setTimeout(() => H.classList.remove("on"), 1000); }, 600); });
+for (const e of ["pointerup", "pointerleave", "pointercancel"]) T.addEventListener(e, () => clearTimeout(hold));
+
+const h = window.claude?.hot;
+h?.snapshot(() => ({ ...s, base: now(), running: from !== null }));
+const start = d => { if (d && typeof d.base === "number") { s = { base: d.base, laps: d.laps || [], taps: d.taps || 0, force: d.force ?? null }; if (d.running) { from = performance.now(); loop(); } } paint(); };
+h?.ready ? h.ready(start) : start(h?.data ?? {});
+// Chạy được khi không có mạng sau lần mở đầu.
+if ("serviceWorker" in navigator && !h) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
