@@ -157,9 +157,9 @@ const now = () => s.base + (from === null ? 0 : performance.now() - from);
 const lapStart = () => s.laps.reduce((a, b) => a + b, 0);
 function paint() {
   T.firstChild.nodeValue = fmt(now());
-  // Mẹo: chữ số cuối chẵn thì "giờ" có dấu huyền, lẻ thì "gio" không dấu.
+  // Mẹo: chữ số cuối chẵn thì "giờ" có dấu huyền, lẻ thì "giơ" (bỏ dấu huyền, giữ chữ ơ).
   // Đang chạy: luôn "giờ" để chữ đứng yên. Chỉ đổi khi đã dừng.
-  const g = from === null && Math.floor(now() / 10) % 2 ? "gio" : "giờ"; if (G.textContent !== g) G.textContent = g;
+  const g = from === null && Math.floor(now() / 10) % 2 ? "giơ" : "giờ"; if (G.textContent !== g) G.textContent = g;
   const run = from !== null, t = now();
   R.textContent = run ? "Dừng" : "Bắt đầu"; R.className = "round " + (run ? "stop" : "go");
   L.textContent = run || t === 0 ? "Vòng" : "Đặt lại"; L.disabled = !run && t === 0;
